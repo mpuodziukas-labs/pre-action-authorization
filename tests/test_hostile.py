@@ -133,6 +133,7 @@ def test_m4_dict_subclass_request_denied(world):
 
 def test_m5_evaluate_exits_1_when_a_case_fails(monkeypatch):
     monkeypatch.setattr(gate, "authorize", lambda request, policy: ("ALLOW", "mutant"))
+    monkeypatch.setattr(sys, "argv", ["evaluate.py"])   # run as a script: pytest flags are not its argv
     with pytest.raises(SystemExit) as e:
         runpy.run_path(str(ROOT / "evaluate.py"), run_name="__main__")
     assert e.value.code == 1

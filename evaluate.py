@@ -56,6 +56,9 @@ def results():
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        print("evaluate: unexpected argument: " + sys.argv[1], file=sys.stderr)
+        sys.exit(2)
     table, failed = run()
     print(table)
     if failed:
