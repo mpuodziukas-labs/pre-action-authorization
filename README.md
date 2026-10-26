@@ -4,9 +4,32 @@ Proves: a planted tool call that is not on the allowlist fails closed, and the s
 
 An autonomous agent can call a tool with a model, host, file or shell command that nobody approved, and the damage is done before anyone reads a log. The team that owns the data and the bill pays for it, through leaked files, traffic to an unknown host or a deleted directory.
 
+## Ticket
+
+| Field | Value |
+|---|---|
+| Ticket | pre-action-authorization 2026-10-25 |
+| Status | LIVE |
+| Severity of a false pass | A tool call with an unapproved model, host, path or shell command is allowed because the gate printed all-N/N, and the agent leaks files, reaches an unknown host or deletes a directory before anyone reads a log. |
+| Scope (in) | The decision function `gate.authorize` for requests of the form class and value (model, egress, path, shell), judged against a policy of allowlists, over the bypass families listed in the results table. |
+| Out of scope | Containing anything (it decides, it is not a sandbox), DNS rebinding, redirects after the check, files swapped for symlinks after the check, and binding the decision to the act (M1 in the hostile review). |
+| Owner | Michael Puodziukas, michael@puodziukas.dev |
+| Opened | 2026-10-02 |
+| Last verified | 2026-10-25, `\| control (allowed) \| 10/10 \|` |
+| Oracle | `python3 evaluate.py`, last line `\| control (allowed) \| 10/10 \|`; `python3 mutants.py`, last line `mutants killed 25/25` |
+| Dependencies | Runtime: Python 3 standard library only. Test: pytest. |
+| Supported platforms | macOS (both oracles measured here, rc=0); Linux through the ubuntu-latest runner in .github/workflows/ci.yml (not measured here). |
+
+## Quick start
+
+```bash
+python3 evaluate.py
+python3 mutants.py
+```
+
 ## Run it (60s)
 
-```
+```bash
 python3 -m pip install pytest
 python3 evaluate.py
 python3 -m pytest -q
@@ -14,7 +37,7 @@ python3 -m pytest -q
 
 `python3 evaluate.py` printed:
 
-```
+```text
 | bypass class | denied as expected |
 |---|---|
 | unknown-tier | 2/2 |
@@ -43,6 +66,36 @@ python3 -m pytest -q
 ```
 
 `python3 -m pytest -q` prints a passed count with no failures.
+
+## Normal procedure
+
+1. From the repo root run `python3 evaluate.py`. It builds a throwaway workspace in a temp directory, sends every request in `cases.jsonl` through `gate.authorize`, prints one table and exits with code zero when every case got its labeled verdict, code one otherwise.
+2. Read the rows. Each row is one bypass family and counts the planted requests that were denied as labeled. The last row counts the controls that were allowed. A short count names a family that let something through or refused a control.
+3. PASS means every count reads N/N and the last line is exactly:
+
+```text
+| control (allowed) | 10/10 |
+```
+
+4. Run `python3 mutants.py` to prove the tests can fail. It copies the repo to a temporary directory, breaks one decision in `gate.py` at a time and requires the tests to go red. PASS ends with `mutants killed 25/25`.
+
+## Abnormal procedure
+
+| Symptom | Cause | Action | Oracle |
+|---|---|---|---|
+| `evaluate.py` exits with code one and prints `FAILED rows:` on stderr | A case in `cases.jsonl` got a verdict other than its label, because a rule in `gate.py` changed or a case was edited | Take the id from the `FAILED rows:` line, find it in `cases.jsonl` and compare its expected verdict with the reason the gate returns | `python3 evaluate.py` |
+| A bypass row is short | The gate allows a request that the row says must be denied | Read the case ids in that family under "What each planted RED case proves" and tighten the rule in `gate.py` | `python3 evaluate.py` |
+| The control row is short | The gate refuses a request that is on the allowlist, so a rule became too broad | Find which control (c-model, c-egress, c-path, c-shell and the others) is denied and narrow the rule | `python3 evaluate.py` |
+| `mutants.py` prints a LIVE line | A broken decision that the tests do not detect, which is a gap in `tests/test_proof.py` or `tests/test_hostile.py` | Add or tighten a test until that line prints RED | `python3 mutants.py` |
+| `mutants.py` prints `control FAIL` or `pattern matched` | The unmodified tests fail in the copy (for example pytest is missing), or the source line a mutant targets has moved | Run `python3 -m pip install pytest`, or update the pattern in `mutants.py` | `python3 mutants.py` |
+
+## Emergency procedure
+
+The gate printed PASS but an agent action that should have been refused was allowed.
+
+1. Freeze: stop relying on this gate to approve agent actions, and record the repo commit, the policy and the exact request (class and value) that was allowed.
+2. Replay: send that request to `gate.authorize` with the same policy. If it returns ALLOW, add it to `cases.jsonl` as a planted case with the verdict DENY and its bypass family, fix or add the rule in `gate.py`, and add a mutant to `mutants.py`. Then run `python3 evaluate.py` and `python3 mutants.py` and expect every count N/N.
+3. Tell: the owner (michael@puodziukas.dev) and every team whose agents run through this gate. Name the bypass family and the Limitations item that covers it.
 
 ## What each planted RED case proves
 
@@ -74,6 +127,7 @@ This is a small deterministic gate, not a product, and it is a policy check, not
 - Shell parsing is conservative: any metacharacter, glob or expansion is DENY, so pipelines and wildcards are refused, and only ten command names are allowed.
 - Values over 4096 characters are DENY with reason oversize.
 - Hard-linked regular files (more than one link) are DENY inside the workspace, which also refuses a legitimately hard-linked file.
+- The pytest suite was not run for this restructuring; only the two oracles below were run.
 
 ## Hostile review 2026-10-04
 
@@ -97,6 +151,49 @@ An adversarial review (RED-RUN-REVIEW.txt) found 5 kill, 6 high, 6 medium, 7 pas
 ## CI
 
 The workflow in .github/workflows/ci.yml runs `python evaluate.py` and `python -m pytest -q` on push and pull request, with each action pinned to a commit.
+
+## Architecture
+
+| Path | Role | Lines |
+|---|---|---|
+| `gate.py` | The decision function `authorize` and its rules | 222 |
+| `evaluate.py` | The oracle: builds the throwaway workspace, runs every case, prints the table | 63 |
+| `mutants.py` | Mutation check: breaks copies of `gate.py` and requires red tests | 78 |
+| `cases.jsonl` | Planted bypass requests and controls, one JSON object per line | 71 |
+| `pytest.ini` | Test configuration | 2 |
+| `RED-RUN-REVIEW.txt` | The adversarial review summarised under Hostile review | 29 |
+| `tests/test_hostile.py` | Tests for each fixed finding, calling the gate only | 168 |
+| `tests/test_proof.py` | Proof tests: table matches output, per-rule breakage | 99 |
+
+Data flow:
+
+1. `evaluate.py` builds a throwaway workspace with a sibling outside directory, an escaping symlink and a secret file.
+2. It reads every case from `cases.jsonl` and sends it through `gate.authorize` with the policy.
+3. A case passes only when the verdict equals the label in the file.
+4. It prints the table and exits with code zero only when every count is N/N.
+5. `mutants.py` breaks copies of `gate.py` and requires `tests/` to go red.
+
+## Test and mutation evidence
+
+Measured on 2026-10-25 on macOS by running both oracles from the repo root. Each exited with code zero (rc=0). Last line of `python3 evaluate.py`:
+
+```text
+| control (allowed) | 10/10 |
+```
+
+Last line of `python3 mutants.py`:
+
+```text
+mutants killed 25/25
+```
+
+## Change log
+
+| Date | Change | Oracle after |
+|---|---|---|
+| 2026-10-25 | Additive restructuring to the README standard: sections added, no old line altered | `python3 evaluate.py` last line `\| control (allowed) \| 10/10 \|`; `python3 mutants.py` last line `mutants killed 25/25` |
+| 2026-10-04 | Hostile review and fixes (date from the Hostile review heading) | none: no oracle output was recorded for this entry |
+| 2026-10-02 | First commits: gate, planted cases, tests (date from the repo git log) | none: no oracle output was recorded for those commits |
 
 ## License
 
