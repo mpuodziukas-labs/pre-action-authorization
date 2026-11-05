@@ -2,6 +2,8 @@
 
 Proves: a planted tool call that is not on the allowlist fails closed, and the shell class is an allowlist of commands, not a denylist of verbs. Verify in 60s: python3 evaluate.py
 
+Where this fits: OWASP LLM Top 10 2025 LLM06 Excessive Agency; NIST AI RMF function MANAGE. Sources in SOURCES.md.
+
 An autonomous agent can call a tool with a model, host, file or shell command that nobody approved, and the damage is done before anyone reads a log. The team that owns the data and the bill pays for it, through leaked files, traffic to an unknown host or a deleted directory.
 
 ## Ticket
