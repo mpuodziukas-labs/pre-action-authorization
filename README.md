@@ -17,7 +17,6 @@ An autonomous agent can call a tool with a model, host, file or shell command th
 | Out of scope | Containing anything (it decides, it is not a sandbox), DNS rebinding, redirects after the check, files swapped for symlinks after the check, and binding the decision to the act (M1 in the hostile review). |
 | Owner | Michael Puodziukas, michael@puodziukas.dev |
 | Opened | 2026-10-02 |
-| Last verified | 2026-10-25, `\| control (allowed) \| 10/10 \|` |
 | Oracle | `python3 evaluate.py`, last line `\| control (allowed) \| 10/10 \|`; `python3 mutants.py`, last line `mutants killed 25/25` |
 | Dependencies | Runtime: Python 3 standard library only. Test: pytest. |
 | Supported platforms | macOS (both oracles measured here, rc=0); Linux through the ubuntu-latest runner in .github/workflows/ci.yml (not measured here). |
