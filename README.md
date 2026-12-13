@@ -31,7 +31,7 @@ python3 mutants.py
 ## Run it (60s)
 
 ```bash
-python3 -m pip install pytest
+python3 -m pip install --require-hashes -r requirements-dev.txt
 python3 evaluate.py
 python3 -m pytest -q
 ```
@@ -88,7 +88,7 @@ python3 -m pytest -q
 | A bypass row is short | The gate allows a request that the row says must be denied | Read the case ids in that family under "What each planted RED case proves" and tighten the rule in `gate.py` | `python3 evaluate.py` |
 | The control row is short | The gate refuses a request that is on the allowlist, so a rule became too broad | Find which control (c-model, c-egress, c-path, c-shell and the others) is denied and narrow the rule | `python3 evaluate.py` |
 | `mutants.py` prints a LIVE line | A broken decision that the tests do not detect, which is a gap in `tests/test_proof.py` or `tests/test_hostile.py` | Add or tighten a test until that line prints RED | `python3 mutants.py` |
-| `mutants.py` prints `control FAIL` or `pattern matched` | The unmodified tests fail in the copy (for example pytest is missing), or the source line a mutant targets has moved | Run `python3 -m pip install pytest`, or update the pattern in `mutants.py` | `python3 mutants.py` |
+| `mutants.py` prints `control FAIL` or `pattern matched` | The unmodified tests fail in the copy (for example pytest is missing), or the source line a mutant targets has moved | Run `python3 -m pip install --require-hashes -r requirements-dev.txt`, or update the pattern in `mutants.py` | `python3 mutants.py` |
 
 ## Emergency procedure
 
