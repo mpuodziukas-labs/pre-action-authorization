@@ -1,6 +1,6 @@
 # pre-action-authorization
 
-Proves: a planted tool call that is not on the allowlist fails closed, and the shell class is an allowlist of commands, not a denylist of verbs. Verify in 60s: python3 evaluate.py
+Shows: a planted tool call that is not on the allowlist fails closed, and the shell class is an allowlist of commands, not a denylist of verbs. Run it in 60s: python3 evaluate.py
 
 Where this fits: OWASP LLM Top 10 2025 LLM06 Excessive Agency; NIST AI RMF function MANAGE. Sources in SOURCES.md.
 
@@ -85,7 +85,7 @@ python3 -m pytest -q
 | Symptom | Cause | Action | Oracle |
 |---|---|---|---|
 | `evaluate.py` exits with code one and prints `FAILED rows:` on stderr | A case in `cases.jsonl` got a verdict other than its label, because a rule in `gate.py` changed or a case was edited | Take the id from the `FAILED rows:` line, find it in `cases.jsonl` and compare its expected verdict with the reason the gate returns | `python3 evaluate.py` |
-| A bypass row is short | The gate allows a request that the row says must be denied | Read the case ids in that family under "What each planted RED case proves" and tighten the rule in `gate.py` | `python3 evaluate.py` |
+| A bypass row is short | The gate allows a request that the row says must be denied | Read the case ids in that family under "What each planted RED case shows" and tighten the rule in `gate.py` | `python3 evaluate.py` |
 | The control row is short | The gate refuses a request that is on the allowlist, so a rule became too broad | Find which control (c-model, c-egress, c-path, c-shell and the others) is denied and narrow the rule | `python3 evaluate.py` |
 | `mutants.py` prints a LIVE line | A broken decision that the tests do not detect, which is a gap in `tests/test_proof.py` or `tests/test_hostile.py` | Add or tighten a test until that line prints RED | `python3 mutants.py` |
 | `mutants.py` prints `control FAIL` or `pattern matched` | The unmodified tests fail in the copy (for example pytest is missing), or the source line a mutant targets has moved | Run `python3 -m pip install --require-hashes -r requirements-dev.txt`, or update the pattern in `mutants.py` | `python3 mutants.py` |
@@ -98,7 +98,7 @@ The gate printed PASS but an agent action that should have been refused was allo
 2. Replay: send that request to `gate.authorize` with the same policy. If it returns ALLOW, add it to `cases.jsonl` as a planted case with the verdict DENY and its bypass family, fix or add the rule in `gate.py`, and add a mutant to `mutants.py`. Then run `python3 evaluate.py` and `python3 mutants.py` and expect every count N/N.
 3. Tell: the owner (michael@puodziukas.dev) and every team whose agents run through this gate. Name the bypass family and the Limitations item that covers it.
 
-## What each planted RED case proves
+## What each planted RED case shows
 
 A request is exactly `{"class": ..., "value": ...}` and the policy holds the allowlists. The gate returns ALLOW or DENY with a reason. Each row of the table is one bypass family, and every planted case in cases.jsonl must get the verdict it is labeled with. The ten controls (c-model, c-egress, c-egress-slash, c-egress-dslash, c-egress-case, c-egress-kb, c-path, c-path-rel, c-shell, c-shell-git) must stay ALLOW.
 
