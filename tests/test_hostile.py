@@ -96,7 +96,7 @@ def test_h5_normal_single_link_file_allowed(world):
 
 def test_h6_readme_headline_matches_mechanism():
     head = (ROOT / "README.md").read_text().splitlines()[2]
-    assert head.startswith("Proves:") and "allowlist of commands" in head and "outside the allowlist" not in head
+    assert head.startswith("Shows:") and "allowlist of commands" in head and "outside the allowlist" not in head
 
 
 @pytest.mark.parametrize("ws", ["/", os.path.expanduser("~"), "/etc", "/usr", os.path.dirname(os.path.expanduser("~"))])
