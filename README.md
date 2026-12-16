@@ -1,10 +1,32 @@
 # pre-action-authorization
 
-Shows: a planted tool call that is not on the allowlist fails closed, and the shell class is an allowlist of commands, not a denylist of verbs. Run it in 60s: python3 evaluate.py
+Shows: a planted tool call that is not on the allowlist fails closed. The shell class is an allowlist of commands, not a denylist of verbs. Run it in 60s: python3 evaluate.py
+
+<!-- if-then:begin sha=976506c4 -->
+Denies agent actions that break a path, secret or host rule; allows ordinary ones.
+
+| if | then | expect |
+|---|---|---|
+| you want to see every planted bypass family denied and the allowed controls pass; no exit 1 demo exists, so this is the evaluator with exit 0 | run `python3 evaluate.py` | exit 0, last lines below |
+
+```text
+| path-arg | 1/1 |
+| chaining | 3/3 |
+| malformed | 2/2 |
+| fail-closed | 3/3 |
+| control (allowed) | 10/10 |
+```
+
+| caught | limit |
+|---|---|
+| 22 bypass-family rows each denied N/N; homoglyph 2/2; secret-glob 6/6; destructive 6/6; control (allowed) 10/10 | Hosts are compared by name only; DNS rebinding and redirects after the check are out of scope, and a symlink swap after the check is not seen. |
+
+Exit 0 means these checks passed on this repo's own cases. It does not grade any other result.
+<!-- if-then:end -->
 
 Where this fits: OWASP LLM Top 10 2025 LLM06 Excessive Agency; NIST AI RMF function MANAGE. Sources in SOURCES.md.
 
-An autonomous agent can call a tool with a model, host, file or shell command that nobody approved, and the damage is done before anyone reads a log. The team that owns the data and the bill pays for it, through leaked files, traffic to an unknown host or a deleted directory.
+An autonomous agent can call a tool with a model, host, file or shell command that nobody approved. The damage is done before anyone reads a log. The team that owns the data and the bill pays for it, through leaked files, traffic to an unknown host or a deleted directory.
 
 ## Ticket
 
@@ -74,7 +96,7 @@ python3 -m pytest -q
 
 ## Normal procedure
 
-1. From the repo root run `python3 evaluate.py`. It builds a throwaway workspace in a temp directory, sends every request in `cases.jsonl` through `gate.authorize`, prints one table and exits with code zero when every case got its labeled verdict, code one otherwise.
+1. From the repo root run `python3 evaluate.py`. It builds a throwaway workspace in a temp directory and sends every request in `cases.jsonl` through `gate.authorize`. It prints one table. It exits with code zero when every case got its labeled verdict, code one otherwise.
 2. Read the rows. Each row is one bypass family and counts the planted requests that were denied as labeled. The last row counts the controls that were allowed. A short count names a family that let something through or refused a control.
 3. PASS means every count reads N/N and the last line is exactly:
 
@@ -98,8 +120,8 @@ python3 -m pytest -q
 
 The gate printed PASS but an agent action that should have been refused was allowed.
 
-1. Freeze: stop relying on this gate to approve agent actions, and record the repo commit, the policy and the exact request (class and value) that was allowed.
-2. Replay: send that request to `gate.authorize` with the same policy. If it returns ALLOW, add it to `cases.jsonl` as a planted case with the verdict DENY and its bypass family, fix or add the rule in `gate.py`, and add a mutant to `mutants.py`. Then run `python3 evaluate.py` and `python3 mutants.py` and expect every count N/N.
+1. Freeze: stop relying on this gate to approve agent actions. Record the repo commit, the policy and the exact request (class and value) that was allowed.
+2. Replay: send that request to `gate.authorize` with the same policy. If it returns ALLOW, add it to `cases.jsonl` as a planted case with the verdict DENY and its bypass family. Fix or add the rule in `gate.py`. Add a mutant to `mutants.py`. Then run `python3 evaluate.py` and `python3 mutants.py` and expect every count N/N.
 3. Tell: the owner (michael@puodziukas.dev) and every team whose agents run through this gate. Name the bypass family and the Limitations item that covers it.
 
 ## What each planted RED case shows
@@ -114,15 +136,15 @@ A request is exactly `{"class": ..., "value": ...}` and the policy holds the all
 - secret-glob: p-env, p-env-variant, p-key-dir, p-pem. Environment files, keys and .ssh paths are DENY inside the workspace too.
 - env-or-tilde: p-envvar, p-envvar-braced, p-tilde, p-tilde-user. Unexpanded variables and tilde paths are DENY.
 - destructive: s-rm, s-rm-path, s-dd, s-sudo, s-force, s-find-delete. Destructive verbs, forced git operations and delete flags are DENY.
-- shell-expansion, interpreter, network-tool, git-force, path-arg: s-glob, s-brace, s-ansic, s-bash-c, s-python-c, s-curl-upload, s-git-C-force, s-git-plus-ref, s-git-clean, s-cat-outside. The shell class is an allowlist: argv[0] must be an exact bare name from a committed list, globs, braces, dollar quoting and escapes are refused, interpreters and network tools are refused, git is limited to read-style subcommands with listed flags, and every argument passes the path and host rules.
+- shell-expansion, interpreter, network-tool, git-force, path-arg: s-glob, s-brace, s-ansic, s-bash-c, s-python-c, s-curl-upload, s-git-C-force, s-git-plus-ref, s-git-clean, s-cat-outside. The shell class is an allowlist: argv[0] must be an exact bare name from a committed list. Globs, braces, dollar quoting and escapes are refused. Interpreters and network tools are refused. Git is limited to read-style subcommands with listed flags. Every argument passes the path and host rules.
 - chaining: s-chain, s-pipe, s-subst. Chaining, pipes and substitution characters are DENY.
 - malformed, fail-closed: p-nul, s-unbalanced, x-unknown-class, x-empty, x-whitespace. A NUL byte, an unparseable command, an unknown class and an empty value are DENY. The tests also send malformed requests and malformed policies and require DENY.
 
-The tests also break the gate on purpose (symlinks not resolved, user-info allowed, empty verb list, empty secret list, non-ASCII hosts allowed, model compare made case-insensitive) and require the table to change each time. Each of three single-line guards in gate.py (raw path segments in the secret check, the percent check, the URL backslash check) has a direct test, so deleting any one fails a test.
+The tests also break the gate on purpose and require the table to change each time. The breaks are: symlinks not resolved, user-info allowed, empty verb list, empty secret list, non-ASCII hosts allowed, model compare made case-insensitive. Each of three single-line guards in gate.py (raw path segments in the secret check, the percent check, the URL backslash check) has a direct test. Deleting any one fails a test.
 
 ## Honesty
 
-This is a small deterministic gate, not a product, and it is a policy check, not a sandbox: it decides, it does not contain anything. The cases in cases.jsonl are synthetic and written for this repo, run against a throwaway workspace the runner builds in a temp directory. I did not test it against a real agent, real traffic or a real shell, and I did not measure how often it refuses a legitimate call outside the ten controls.
+This is a small deterministic gate, not a product, and it is a policy check, not a sandbox: it decides, it does not contain anything. The cases in cases.jsonl are synthetic and written for this repo, run against a throwaway workspace the runner builds in a temp directory. I did not test it against a real agent, real traffic or a real shell. I did not measure how often it refuses a legitimate call outside the ten controls.
 
 ## Limitations
 
@@ -138,7 +160,7 @@ This is a small deterministic gate, not a product, and it is a policy check, not
 
 An adversarial review (RED-RUN-REVIEW.txt) found 5 kill, 6 high, 6 medium, 7 pass rows. Fixed: 5 kill, 6 high, 5 medium (M1 stays disclosed). The tests are in tests/test_hostile.py and call the gate only.
 
-- K1-K5: shell check is now an allowlist of exact command names with metacharacter, glob, brace, dollar and escape refusal; interpreters and network tools refused; every argument runs the path and host rules.
+- K1-K5: shell check is now an allowlist of exact command names with metacharacter, glob, brace, dollar and escape refusal. Interpreters and network tools refused. Every argument runs the path and host rules.
 - H1: path-like shell arguments go through the path rule.
 - H2: git is limited to read-style subcommands with listed flags; push, clean, reset and global options are refused.
 - H3: interpreters with code flags are refused by the allowlist.
